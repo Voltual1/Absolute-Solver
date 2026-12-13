@@ -156,7 +156,7 @@ class PlayerDelegate2(
             when (intent?.action) {
                 AudioManager.ACTION_AUDIO_BECOMING_NOISY -> {
                     if (isPlaying())
-                        views.videoPlayer.onVideoPause()
+                        views.videoPlayer?.onVideoPause()
                 }
             }
         }
@@ -175,17 +175,19 @@ class PlayerDelegate2(
             intentFilter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            picInPicHelper = PicInPicHelper(activity, views.videoPlayer)
+        views.videoPlayer?.let { player ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                picInPicHelper = PicInPicHelper(activity, player)
+            }
+            player.subtitleLoader = this::loadSubtitleData
+            player.subtitleSourceSelector = controller::getDefaultSubtitle
+            player.isReleaseWhenLossAudio = true
         }
         controller.initController()
-        views.videoPlayer.subtitleLoader = this::loadSubtitleData
-        views.videoPlayer.subtitleSourceSelector = controller::getDefaultSubtitle
-        views.videoPlayer.isReleaseWhenLossAudio = true
 
         themeDelegate.observeTheme(activity, Observer {
             val themeColor = it.toInt()
-            views.videoPlayer.updateThemeColor(activity, themeColor)
+            views.videoPlayer?.updateThemeColor(activity, themeColor)
             areaLimitBoxController.updateThemeColor(themeColor)
             errorMessageBoxController.updateThemeColor(themeColor)
             completionBoxController.updateThemeColor(themeColor)
@@ -224,18 +226,18 @@ class PlayerDelegate2(
     }
 
     override fun onStart() {
-        if (!controller.isBackgroundPlay
-            && views.videoPlayer.isInPlayingState) {
-            views.videoPlayer.onVideoResume()
+        val player = views.videoPlayer ?: return
+        if (!controller.isBackgroundPlay && player.isInPlayingState) {
+            player.onVideoResume()
         } else if (controller.isBackgroundPlay && isPlaying()) {
-            views.videoPlayer.onVideoResume(false)
+            player.onVideoResume(false)
         }
     }
 
     override fun onStop() {
-        if (!controller.isBackgroundPlay
-            && views.videoPlayer.isInPlayingState) {
-            views.videoPlayer.onVideoPause()
+        val player = views.videoPlayer ?: return
+        if (!controller.isBackgroundPlay && player.isInPlayingState) {
+            player.onVideoPause()
         }
     }
 
@@ -245,7 +247,7 @@ class PlayerDelegate2(
     }
 
     override fun onBackPressed(): Boolean {
-        if (views.videoPlayer.isLock) {
+        if (views.videoPlayer?.isLock == true) {
             return true
         }
         if (scaffoldApp.fullScreenPlayer) {
@@ -402,7 +404,7 @@ class PlayerDelegate2(
     }
 
     private fun setThumbImageView(coverUrl: String) {
-        views.videoPlayer.thumbImageView = ImageView(activity).apply {
+        views.videoPlayer?.thumbImageView = ImageView(activity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             network(coverUrl)
         }
@@ -410,9 +412,9 @@ class PlayerDelegate2(
 
     fun changedSpeed(newSpeed: Float) {
         if (speed != newSpeed) {
-            lastPosition = views.videoPlayer.currentPositionWhenPlaying
+            lastPosition = views.videoPlayer?.currentPositionWhenPlaying ?: 0L
             speed = newSpeed
-            views.videoPlayer.setSpeed(speed, true)
+            views.videoPlayer?.setSpeed(speed, true)
             PopTip.show("已切换到${speed}倍速").showTop()
             playerCoroutineScope.launch(Dispatchers.IO) {
                 SettingPreferences.edit(activity) {
@@ -424,7 +426,7 @@ class PlayerDelegate2(
 
     fun changedQuality(newQuality: Int) {
         if (quality != newQuality) {
-            lastPosition = views.videoPlayer.currentPositionWhenPlaying
+            lastPosition = views.videoPlayer?.currentPositionWhenPlaying ?: 0L
             quality = newQuality
             PopTip.show("正在切换清晰度").showTop()
             playerCoroutineScope.launch(Dispatchers.Main) {
@@ -442,6 +444,7 @@ class PlayerDelegate2(
         isChangedQuality: Boolean = false
     ) {
         val source = playerSource ?: return
+        val player = views.videoPlayer ?: return
         try {
             loadingBoxController.print("装载弹幕数据...")
             val danmukuParser = withContext(Dispatchers.IO) {
@@ -455,9 +458,9 @@ class PlayerDelegate2(
             quality = sourceInfo.quality
             playerSourceInfo = sourceInfo
             loadingBoxController.print("成功")
-            views.videoPlayer.releaseDanmaku()
-            views.videoPlayer.danmakuParser = danmukuParser
-            views.videoPlayer.setUp(
+            player.releaseDanmaku()
+            player.danmakuParser = danmukuParser
+            player.setUp(
                 sourceInfo.url,
                 false,
                 null,
@@ -466,7 +469,7 @@ class PlayerDelegate2(
             )
             loadingBoxController.hideLoading()
             if (lastPosition > 0L) {
-                views.videoPlayer.seekOnStart = lastPosition
+                player.seekOnStart = lastPosition
                 lastPosition = 0L
             } else if (
                 sourceInfo.lastPlayCid == source.id
@@ -474,7 +477,7 @@ class PlayerDelegate2(
                 && sourceInfo.lastPlayTime > 0L
                 && sourceInfo.lastPlayTime < sourceInfo.duration - 10000
             ) {
-                views.videoPlayer.seekOnStart = sourceInfo.lastPlayTime
+                player.seekOnStart = sourceInfo.lastPlayTime
                 lastPosition = 0L
                 val lastTimeStr = NumberUtil.converDuration(sourceInfo.lastPlayTime / 1000)
                 controller.postPrepared(sourceInfo.lastPlayCid) {
@@ -482,7 +485,7 @@ class PlayerDelegate2(
                         .showTop()
                         .showLong()
                         .setButton { dialog, v ->
-                            views.videoPlayer.startPlayLogic()
+                            views.videoPlayer?.startPlayLogic()
                             false
                         }
                 }
@@ -490,8 +493,8 @@ class PlayerDelegate2(
                 historyReport(0L)
             }
             lastReportProgress = 0L
-            views.videoPlayer.startPlayLogic()
-            views.videoPlayer.requestLayout()
+            player.startPlayLogic()
+            player.requestLayout()
 
             if (isChangedQuality) {
                 if (sourceInfo.quality == quality) {
@@ -500,7 +503,7 @@ class PlayerDelegate2(
                     PopTip.show("清晰度切换失败").showTop()
                 }
             } else {
-                views.videoPlayer.subtitleSourceList = withContext(Dispatchers.IO) {
+                player.subtitleSourceList = withContext(Dispatchers.IO) {
                     source.getSubtitles().map {
                         DanmakuVideoPlayer.SubtitleSourceInfo(
                             id = it.id,
@@ -536,7 +539,7 @@ class PlayerDelegate2(
                 val res = MiaoHttp.request {
                     url = UrlUtil.autoHttps(subtitleUrl)
                 }.awaitCall().json<SubtitleJsonInfo>()
-                views.videoPlayer.subtitleBody = res.body.map {
+                views.videoPlayer?.subtitleBody = res.body.map {
                     DanmakuVideoPlayer.SubtitleItemInfo(
                         from = (it.from * 1000).toLong(),
                         to = (it.to * 1000).toLong(),
@@ -553,7 +556,7 @@ class PlayerDelegate2(
     }
 
     fun reloadPlayer() {
-        lastPosition = views.videoPlayer.currentPositionWhenPlaying
+        lastPosition = views.videoPlayer?.currentPositionWhenPlaying ?: 0L
         playerCoroutineScope.launch(Dispatchers.Main) {
             playerSource?.defaultPlayerSource?.let {
                 it.lastPlayCid = ""
@@ -571,7 +574,7 @@ class PlayerDelegate2(
         areaLimitBoxController.hide()
         lastPosition = 0L
         if (playerSource != null) {
-            views.videoPlayer.release()
+            views.videoPlayer?.release()
             playerCoroutineScope.onDestroy()
             playerSource = null
         }
@@ -593,20 +596,22 @@ class PlayerDelegate2(
                 speed = it[PlayerSpeed] ?: 1f
             }
             loadPlayerSource()
-            views.videoPlayer.setSpeed(speed, true)
+            views.videoPlayer?.setSpeed(speed, true)
             if (speed != 1f) {
                 PopTip.show("注意，当前为${speed}倍速").showTop()
             }
         }
         controller.checkIsPlayerDefaultFull()
-        if (source is VideoPlayerSource && source.pages.size > 1) {
-            views.videoPlayer.setExpandButtonText("分P")
-            views.videoPlayer.showExpandButton()
-        } else if (source is BangumiPlayerSource && source.episodes.size > 1) {
-            views.videoPlayer.setExpandButtonText("剧集")
-            views.videoPlayer.showExpandButton()
-        } else {
-            views.videoPlayer.hideExpandButton()
+        views.videoPlayer?.let { player ->
+            if (source is VideoPlayerSource && source.pages.size > 1) {
+                player.setExpandButtonText("分P")
+                player.showExpandButton()
+            } else if (source is BangumiPlayerSource && source.episodes.size > 1) {
+                player.setExpandButtonText("剧集")
+                player.showExpandButton()
+            } else {
+                player.hideExpandButton()
+            }
         }
         if (source is VideoPlayerSource) {
             userLibraryStore.appendHistory(
@@ -626,21 +631,23 @@ class PlayerDelegate2(
         playerSource = null
         playerSourceInfo = null
 
-        views.videoPlayer.release()
-        views.videoPlayer.hideExpandButton()
+        views.videoPlayer?.release()
+        views.videoPlayer?.hideExpandButton()
         lastPosition = 0L
 
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun isPlaying(): Boolean {
-        return views.videoPlayer.currentState == GSYVideoPlayer.CURRENT_STATE_PLAYING ||
-                views.videoPlayer.currentState == GSYVideoPlayer.CURRENT_STATE_PREPAREING ||
-                views.videoPlayer.currentState == GSYVideoPlayer.CURRENT_STATE_PLAYING_BUFFERING_START
+        val player = views.videoPlayer ?: return false
+        return player.currentState == GSYVideoPlayer.CURRENT_STATE_PLAYING ||
+                player.currentState == GSYVideoPlayer.CURRENT_STATE_PREPAREING ||
+                player.currentState == GSYVideoPlayer.CURRENT_STATE_PLAYING_BUFFERING_START
     }
 
     override fun isPause(): Boolean {
-        return views.videoPlayer.currentState == GSYVideoPlayer.CURRENT_STATE_PAUSE
+        val player = views.videoPlayer ?: return false
+        return player.currentState == GSYVideoPlayer.CURRENT_STATE_PAUSE
     }
 
     override fun isOpened(): Boolean {
@@ -654,11 +661,16 @@ class PlayerDelegate2(
         bottom: Int,
         displayCutoutTop: Int
     ) {
-        views.videoPlayer.setWindowInsets(left, top, right, bottom, displayCutoutTop)
-        if (views.videoPlayer.mode == DanmakuVideoPlayer.PlayerMode.FULL) {
-            loadingBoxController.setWindowInsets(left, top, right, bottom)
-        } else if (views.videoPlayer.mode == DanmakuVideoPlayer.PlayerMode.SMALL_FLOAT) {
-            loadingBoxController.setWindowInsets(0, 0, 0, 0)
+        val player = views.videoPlayer
+        if (player != null) {
+            player.setWindowInsets(left, top, right, bottom, displayCutoutTop)
+            if (player.mode == DanmakuVideoPlayer.PlayerMode.FULL) {
+                loadingBoxController.setWindowInsets(left, top, right, bottom)
+            } else if (player.mode == DanmakuVideoPlayer.PlayerMode.SMALL_FLOAT) {
+                loadingBoxController.setWindowInsets(0, 0, 0, 0)
+            } else {
+                loadingBoxController.setWindowInsets(left, 0, right, 0)
+            }
         } else {
             loadingBoxController.setWindowInsets(left, 0, right, 0)
         }
@@ -670,14 +682,15 @@ class PlayerDelegate2(
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             picInPicHelper?.onPictureInPictureModeChanged(isInPictureInPictureMode)
+            val player = views.videoPlayer
             if (isInPictureInPictureMode) {
-                views.videoPlayer.hideController()
-                views.videoPlayer.isPicInPicMode = true
+                player?.hideController()
+                player?.isPicInPicMode = true
                 scaffoldApp.fullScreenPlayer = true
             } else {
                 scaffoldApp.fullScreenPlayer =
-                    views.videoPlayer.mode == DanmakuVideoPlayer.PlayerMode.FULL
-                views.videoPlayer.isPicInPicMode = false
+                    player?.mode == DanmakuVideoPlayer.PlayerMode.FULL
+                player?.isPicInPicMode = false
             }
             playerCoroutineScope.launch {
                 SettingPreferences.getData(activity) {
@@ -701,7 +714,7 @@ class PlayerDelegate2(
     }
 
     override fun currentPosition(): Long {
-        return views.videoPlayer.currentPosition
+        return views.videoPlayer?.currentPosition ?: 0L
     }
 
     override fun sendDanmaku(
@@ -719,9 +732,9 @@ class PlayerDelegate2(
             time = danmakuPosition
             borderColor = 0xFFFFFFFF.toInt()
         }
-        views.videoPlayer.addDanmaku(danmaku)
+        views.videoPlayer?.addDanmaku(danmaku)
         if (!isPlaying()) {
-            views.videoPlayer.onVideoResume()
+            views.videoPlayer?.onVideoResume()
         }
     }
 
@@ -738,7 +751,7 @@ class PlayerDelegate2(
     }
 
     fun setHoldStatus(isHold: Boolean) {
-        views.videoPlayer.setHoldStatus(isHold)
+        views.videoPlayer?.setHoldStatus(isHold)
         completionBoxController.setHoldStatus(isHold)
     }
 }

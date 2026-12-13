@@ -13,6 +13,6 @@ import com.shuyu.gsyvideoplayer.video.StandardGSYVideoPlayer
 class PlayerViews(
     private var activity: AppCompatActivity,
 ) {
-
-    val videoPlayer = activity.findViewById<DanmakuVideoPlayer>(R.id.video_player)
+    val videoPlayer: DanmakuVideoPlayer?
+        get() = activity.findViewById(R.id.video_player)
 }

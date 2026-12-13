@@ -73,10 +73,11 @@ class PlayerController(
         ) {
             return SettingPreferences.DanmakuPipMode
         }
-        return when (views.videoPlayer.mode) {
+        return when (views.videoPlayer?.mode) {
             DanmakuVideoPlayer.PlayerMode.SMALL_TOP -> SettingPreferences.DanmakuSmallMode
             DanmakuVideoPlayer.PlayerMode.SMALL_FLOAT -> SettingPreferences.DanmakuSmallMode
             DanmakuVideoPlayer.PlayerMode.FULL -> SettingPreferences.DanmakuFullMode
+            else -> SettingPreferences.DanmakuDefault
         }
     }
 
@@ -85,7 +86,7 @@ class PlayerController(
             ?: SettingConstants.PLAYER_FULL_MODE_AUTO
     }
 
-    fun initController() = views.videoPlayer.run {
+    fun initController() = views.videoPlayer?.run {
         val that = this@PlayerController
         statusBarHelper = that.statusBarHelper
         isFullHideActionBar = true
@@ -149,7 +150,8 @@ class PlayerController(
     fun fullScreen(fullMode: Int, onlyFull: Boolean = false) {
         this.onlyFull = onlyFull
         canAutoCloseFullScreen = false
-        views.videoPlayer.mode = DanmakuVideoPlayer.PlayerMode.FULL
+        val player = views.videoPlayer ?: return
+        player.mode = DanmakuVideoPlayer.PlayerMode.FULL
         scaffoldApp.fullScreenPlayer = true
         activity.requestedOrientation = when (fullMode) {
             // 横向全屏(自动旋转)
@@ -171,7 +173,7 @@ class PlayerController(
 
             else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
-        statusBarHelper.isShowStatus = views.videoPlayer.topContainer.visibility == View.VISIBLE
+        statusBarHelper.isShowStatus = player.topContainer.visibility == View.VISIBLE
         statusBarHelper.isShowNavigation = false
 
         scope.launch {
@@ -186,7 +188,8 @@ class PlayerController(
      * 退出全屏
      */
     fun smallScreen() {
-        views.videoPlayer.mode = DanmakuVideoPlayer.PlayerMode.SMALL_TOP
+        val player = views.videoPlayer ?: return
+        player.mode = DanmakuVideoPlayer.PlayerMode.SMALL_TOP
         updatePlayerMode(activity.resources.configuration)
         scaffoldApp.fullScreenPlayer = false
         activity.requestedOrientation = getAppSettingScreenOrientation()
@@ -210,8 +213,9 @@ class PlayerController(
     }
 
     fun updatePlayerMode(config: Configuration) {
-        if (views.videoPlayer.mode != DanmakuVideoPlayer.PlayerMode.FULL) {
-            views.videoPlayer.mode = if (config.orientation == ScaffoldView.VERTICAL) {
+        val player = views.videoPlayer ?: return
+        if (player.mode != DanmakuVideoPlayer.PlayerMode.FULL) {
+            player.mode = if (config.orientation == ScaffoldView.VERTICAL) {
                 DanmakuVideoPlayer.PlayerMode.SMALL_TOP
             } else {
                 DanmakuVideoPlayer.PlayerMode.SMALL_FLOAT
@@ -282,7 +286,7 @@ class PlayerController(
         }
         val danmakuShow = (preferences[SettingPreferences.DanmakuEnable] ?: true) &&
                 (preferences[danmakuMode.show] ?: true)
-        views.videoPlayer.isShowDanmaku = danmakuShow
+        views.videoPlayer?.isShowDanmaku = danmakuShow
 
         // 滚动弹幕显示
         val danmakuR2LShow = preferences[danmakuMode.r2lShow] ?: true
@@ -337,9 +341,10 @@ class PlayerController(
             val isEnable = SettingPreferences.mapData(activity) {
                 it[DanmakuEnable] ?: true
             }
+            val player = views.videoPlayer ?: return@launch
             if (isEnable) {
-                val show = !views.videoPlayer.isShowDanmaku
-                views.videoPlayer.isShowDanmaku = show
+                val show = !player.isShowDanmaku
+                player.isShowDanmaku = show
                 SettingPreferences.edit(activity) {
                     it[DanmakuDefault.show] = show
                     it[danmakuMode.show] = show
@@ -355,7 +360,7 @@ class PlayerController(
                                 it[danmakuMode.show] = true
                             }
                         }
-                        views.videoPlayer.isShowDanmaku = true
+                        player.isShowDanmaku = true
                         false
                     }
             }
@@ -366,17 +371,19 @@ class PlayerController(
         val show = SettingPreferences.run {
             preferences[PlayerBottomProgressBarShow] ?: 0
         }
-        views.videoPlayer.showBottomProgressBarInSmallMode = (
-            show and SettingConstants.PLAYER_BOTTOM_PROGRESS_BAR_SHOW_IN_SMALL != 0
-        )
-        views.videoPlayer.showBottomProgressBarInFullMode = (
-            show and SettingConstants.PLAYER_BOTTOM_PROGRESS_BAR_SHOW_IN_FULL != 0
-        )
-        views.videoPlayer.showBottomProgressBarInPipMode = (
-            show and SettingConstants.PLAYER_BOTTOM_PROGRESS_BAR_SHOW_IN_PIP != 0
-        )
-        views.videoPlayer.enabledAudioFocus = SettingPreferences.run {
-            preferences[PlayerAudioFocus] ?: true
+        views.videoPlayer?.let { player ->
+            player.showBottomProgressBarInSmallMode = (
+                show and SettingConstants.PLAYER_BOTTOM_PROGRESS_BAR_SHOW_IN_SMALL != 0
+            )
+            player.showBottomProgressBarInFullMode = (
+                show and SettingConstants.PLAYER_BOTTOM_PROGRESS_BAR_SHOW_IN_FULL != 0
+            )
+            player.showBottomProgressBarInPipMode = (
+                show and SettingConstants.PLAYER_BOTTOM_PROGRESS_BAR_SHOW_IN_PIP != 0
+            )
+            player.enabledAudioFocus = SettingPreferences.run {
+                preferences[PlayerAudioFocus] ?: true
+            }
         }
         showSubtitle = preferences[SettingPreferences.PlayerSubtitleShow] ?: true
         showAiSubtitle = preferences[SettingPreferences.PlayerAiSubtitleShow] ?: false
@@ -510,12 +517,13 @@ class PlayerController(
             PopTip.show("请先登录")
             return
         }
+        val player = views.videoPlayer
         if (
-            views.videoPlayer.mode == DanmakuVideoPlayer.PlayerMode.FULL
+            player?.mode == DanmakuVideoPlayer.PlayerMode.FULL
             && delegate.isPlaying()
         ) {
-            views.videoPlayer.onVideoPause()
-            views.videoPlayer.hideController()
+            player.onVideoPause()
+            player.hideController()
         }
         activity.openBottomSheet(SendDanmakuPage())
     }
@@ -573,7 +581,7 @@ class PlayerController(
                     else -> GSYVideoType.SCREEN_TYPE_DEFAULT
                 }
                 GSYVideoType.setShowType(type)
-                views.videoPlayer.updateTextureViewShowType()
+                views.videoPlayer?.updateTextureViewShowType()
                 scope.launch {
                     SettingPreferences.edit(activity) {
                         it[PlayerScreenType] = type
@@ -625,7 +633,7 @@ class PlayerController(
         preparedRunQueue.forEach {
             val (id, action) = it
             if (id == delegate.playerSourceId) {
-                views.videoPlayer.post(action)
+                views.videoPlayer?.post(action)
             }
         }
         preparedRunQueue = mutableListOf()
@@ -635,7 +643,8 @@ class PlayerController(
      * 播放结束
      */
     override fun onAutoCompletion() {
-        delegate.historyReport(views.videoPlayer.currentPosition)
+        val player = views.videoPlayer ?: return
+        delegate.historyReport(player.currentPosition)
         scope.launch {
             val currentPlayerSourceInfo = delegate.playerSource ?: return@launch
             val nextPlayerSourceInfo = currentPlayerSourceInfo.next()
@@ -734,17 +743,17 @@ class PlayerController(
                 if (remainTimeNew <= 0) {
                     // 时间被消耗完，暂停
                     remainTimeNew = 0
-                    delegate.views.videoPlayer.onVideoPause()
+                    delegate.views.videoPlayer?.onVideoPause()
                     isTimerInitialized = false
                 }
                 playerStore.setAutoStopDuration(remainTimeNew)
                 // 同步倒计时到UI
-                delegate.views.videoPlayer.updateAutoStopTimer(remainTimeNew)
+                delegate.views.videoPlayer?.updateAutoStopTimer(remainTimeNew)
             }
             lastRecordedPosition = currentPosition
         } else if (autoStopDuration == 0) {
             // 计时器被重置，隐藏UI
-            delegate.views.videoPlayer.updateAutoStopTimer(0)
+            delegate.views.videoPlayer?.updateAutoStopTimer(0)
             isTimerInitialized = false
         }
     }
