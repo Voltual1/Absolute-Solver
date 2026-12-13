@@ -228,7 +228,6 @@ class PlayerDelegate2(
             && views.videoPlayer.isInPlayingState) {
             views.videoPlayer.onVideoResume()
         } else if (controller.isBackgroundPlay && isPlaying()) {
-            // 切回前台时重新恢复并绑定画面载体
             views.videoPlayer.onVideoResume(false)
         }
     }
@@ -270,8 +269,7 @@ class PlayerDelegate2(
     @OptIn(markerClass = [UnstableApi::class])
     private fun initPlayer() {
         BilimiaoPlayerManager.initConfig()
-        // 使用 TextureView 代替 SurfaceView，防止前后台切换时底层 Native Surface 销毁导致软解画面黑屏
-        GSYVideoType.setRenderType(GSYVideoType.TEXTUREKEY)
+        GSYVideoType.setRenderType(GSYVideoType.TEXTURE)
         ExoSourceManager.setExoMediaSourceInterceptListener(this)
     }
 
