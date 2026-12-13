@@ -38,7 +38,7 @@ jobs:
 
       - name: Build with Gradle
         if: github.event_name != 'pull_request'
-        run: ./gradlew assembleFossRelease
+        run: ./gradlew assembleFossDebug
         env:
           KEYSTORE_PATH: release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
