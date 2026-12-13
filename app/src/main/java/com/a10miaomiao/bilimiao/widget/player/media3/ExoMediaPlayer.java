@@ -138,20 +138,22 @@ public class ExoMediaPlayer extends AbstractMediaPlayer implements Player.Listen
 
     @Override
     public void setDisplay(SurfaceHolder sh) {
-        if (sh == null)
+        if (sh == null) {
             setSurface(null);
-        else
+        } else {
             setSurface(sh.getSurface());
+        }
     }
 
     @Override
     public void setSurface(Surface surface) {
-        mSurface = surface;
+        if (surface != null && !surface.isValid()) {
+            mSurface = null;
+        } else {
+            mSurface = surface;
+        }
         if (mInternalPlayer != null) {
-            if (surface != null && !surface.isValid()) {
-                mSurface = null;
-            }
-            mInternalPlayer.setVideoSurface(surface);
+            mInternalPlayer.setVideoSurface(mSurface);
         }
     }
 
@@ -399,8 +401,9 @@ public class ExoMediaPlayer extends AbstractMediaPlayer implements Player.Listen
                         if (isLooping) {
                             mInternalPlayer.setRepeatMode(REPEAT_MODE_ALL);
                         }
-                        if (mSurface != null)
+                        if (mSurface != null && mSurface.isValid()) {
                             mInternalPlayer.setVideoSurface(mSurface);
+                        }
                         mInternalPlayer.setMediaSource(mMediaSource);
                         mInternalPlayer.prepare();
                         mInternalPlayer.setPlayWhenReady(false);

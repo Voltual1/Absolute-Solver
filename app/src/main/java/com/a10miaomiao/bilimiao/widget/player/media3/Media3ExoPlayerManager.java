@@ -93,7 +93,12 @@ public class Media3ExoPlayerManager extends BasePlayerManager {
             return;
         }
         if (msg.obj == null) {
-            mediaPlayer.setSurface(dummySurface);
+            surface = null;
+            if (dummySurface != null && dummySurface.isValid()) {
+                mediaPlayer.setSurface(dummySurface);
+            } else {
+                mediaPlayer.setSurface(null);
+            }
         } else {
             Surface holder = (Surface) msg.obj;
             surface = holder;
@@ -132,9 +137,13 @@ public class Media3ExoPlayerManager extends BasePlayerManager {
 
     @Override
     public void releaseSurface() {
-        if (surface != null) {
-            //surface.release();
-            surface = null;
+        surface = null;
+        if (mediaPlayer != null) {
+            if (dummySurface != null && dummySurface.isValid()) {
+                mediaPlayer.setSurface(dummySurface);
+            } else {
+                mediaPlayer.setSurface(null);
+            }
         }
     }
 
@@ -149,6 +158,7 @@ public class Media3ExoPlayerManager extends BasePlayerManager {
             dummySurface.release();
             dummySurface = null;
         }
+        surface = null;
         lastTotalRxBytes = 0;
         lastTimeStamp = 0;
     }
