@@ -46,11 +46,11 @@ class CompletionBoxController(
 
     fun show() {
         completionLayout.visibility = View.VISIBLE
-        delegate.views.videoPlayer.visibility = View.GONE
+        delegate.views.videoPlayer?.visibility = View.GONE
     }
     fun hide() {
         completionLayout.visibility = View.GONE
-        delegate.views.videoPlayer.visibility = View.VISIBLE
+        delegate.views.videoPlayer?.visibility = View.VISIBLE
     }
 
     fun setHoldStatus(isHold:Boolean){

@@ -41,12 +41,12 @@ class AreaLimitBoxController(
 
     fun show(source: BangumiPlayerSource) {
         areaLimitLayout.visibility = View.VISIBLE
-        delegate.views.videoPlayer.visibility = View.GONE
+        delegate.views.videoPlayer?.visibility = View.GONE
         delegate.loadingBoxController.hideLoading()
     }
     fun hide() {
         areaLimitLayout.visibility = View.GONE
-        delegate.views.videoPlayer.visibility = View.VISIBLE
+        delegate.views.videoPlayer?.visibility = View.VISIBLE
     }
 
     fun updateThemeColor(themeColor: Int) {

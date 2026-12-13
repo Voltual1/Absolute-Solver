@@ -57,13 +57,13 @@ class ErrorMessageBoxController(
         errorMessageText.text = message
         errorMessageLayout.visibility = View.VISIBLE
         errorMessageRetryBtn.isEnabled = canRetry
-        delegate.views.videoPlayer.visibility = View.GONE
+        delegate.views.videoPlayer?.visibility = View.GONE
         delegate.loadingBoxController.hideLoading()
     }
     fun hide() {
         errorMessageText.text = ""
         errorMessageLayout.visibility = View.GONE
-        delegate.views.videoPlayer.visibility = View.VISIBLE
+        delegate.views.videoPlayer?.visibility = View.VISIBLE
     }
 
     fun updateThemeColor(themeColor: Int) {
